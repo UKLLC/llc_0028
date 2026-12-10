@@ -11,9 +11,11 @@ def mnlogit_results_table(df, symptoms, status, all_categories=None,
                          class_dict = class_dict_tables):
     
     t4 = df
-            
-    t4['[0.025'] = [float(v.split(' ')[0][1:])for v in t4.CI.values]
-    t4['0.975]'] = [float(v.split(' ')[-1][:-1]) for v in t4.CI.values]
+    
+    if '[0.025' not in t4.columns:
+        t4['[0.025'] = [float(v.split(' ')[0][1:])for v in t4.CI.values]
+        t4['0.975]'] = [float(v.split(' ')[-1][:-1]) for v in t4.CI.values]
+    
     t4['covar'] = [v + '_' + str(t4.index.values[i]) for i,v in enumerate(t4.variable.values)]
             
     cluster_map = dict(zip(np.array(symptoms.original_index.values),
@@ -30,7 +32,7 @@ def mnlogit_results_table(df, symptoms, status, all_categories=None,
     t4 = t4.rename(columns = {'coef':'OR',
                               })
 
-    
+    #return t4
     if all_categories:
         covar_order = covar_order + ['COVID-19 status: No COVID-19 (reference)',
                                      'Recent COVID-19 (< 12 weeks)',
@@ -40,16 +42,22 @@ def mnlogit_results_table(df, symptoms, status, all_categories=None,
 
     for i,v in enumerate(t4.OR.values):
 
-        string = str(round(v,3)) + ' [' + \
-                str(t4['[0.025'].values[i]) + \
-                ', ' + str(t4['0.975]'].values[i]) + ']'
+        if not pd.isna(t4['[0.025'].values[i]):
+            
+            string = str(round(v,2)) + ' [' + \
+                    str(round(t4['[0.025'].values[i],2)) + \
+                    ', ' + str(round(t4['0.975]'].values[i],2)) + ']'
+        else:
+            
+            string=np.nan
         
         new_or.append(string)
 
-    t4['OR'] = new_or
-    t4['p-value'] = t4['p-value'].round(3)
+    t4['RRR'] = new_or
+    t4['p-value'] = t4['p-value'].round(2)
+    t4['p-value'] = [v if v<1 else np.nan for v in t4['p-value']]
     
-    t4 = t4[['covar','OR','p-value','cluster']]
+    t4 = t4[['covar','RRR','p-value','cluster']]
     processed = pd.DataFrame()
 
 
@@ -57,7 +65,7 @@ def mnlogit_results_table(df, symptoms, status, all_categories=None,
 
         df2 = process_plot_data(t4,covar_order,i)
         df2 = df2.drop(['cluster'],axis=1)
-        df2.columns =  pd.MultiIndex.from_product([[f'{class_dict[i+2]}'],['OR','p-value']])
+        df2.columns =  pd.MultiIndex.from_product([[f'{class_dict[i+2]}'],['RRR','p-value']])
         processed = pd.concat([processed, df2],axis=1)
         
     

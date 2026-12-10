@@ -1,7 +1,8 @@
 import pickle
 from config import (derived_dir, 
                     figure_dir,
-                    covar_order, 
+                    covar_order,
+                    covar_dict,
                     class_dict_figures)
 import numpy as np
 import pandas as pd
@@ -41,15 +42,15 @@ def process_symptom_data(dta_dir, fname):
         
     #    continue
         
-        if '_0_' in fname:
+        if '_0_' in fname and '_all_' not in fname:
             #symptoms['cluster_index'] = [0,1,4,3,2]
             symptoms['cluster_index'] = [0,3,2,1]
         
-        if '_1_' in fname:
+        if '_1_' in fname and '_all_' not in fname:
             #symptoms['cluster_index'] = [0,5,3,1,4,2]
             symptoms['cluster_index'] = [2,1,0,3]
             
-        elif '_2_' in fname:
+        elif '_2_' in fname and '_all_' not in fname:
             #symptoms['cluster_index'] = [0,1,5,2,4,3]
             symptoms['cluster_index'] = [0,2,3,1]
             
@@ -84,11 +85,14 @@ def prevplot(df,ax,i,lca=True, all_=False, max_i=3,
 
     if rotate==True:
         df=df.T
-        ax.set_xticklabels(np.arange(df.shape[1]))
+        #df = df.rename(columns = {0:1, 1:2, 2:3, 3:4})
+        ax.set(xticks = [0,1,2,3])
+        ax.set(xticklabels = (['1', '2', '3','4']))
     else:
         ax.set_xticklabels(df.columns.values[:], rotation=90, fontsize=10)
 
     
+                   
     cax = ax.imshow(df.values, aspect='auto', norm=norm, cmap=newcmp)
     cbar = plt.colorbar(cax, norm=norm)
     if i==max_i:
@@ -96,7 +100,7 @@ def prevplot(df,ax,i,lca=True, all_=False, max_i=3,
         
     ax.set_yticks(np.arange(df.shape[0]))
     ax.set_yticklabels(df.index.values, fontsize=10)
-    ax.set_xticks(np.arange(df.shape[1]))
+    #ax.set_xticks(np.arange(df.shape[1]))
     #ax.set_xticklabels(df.columns.values[:], rotation=90, fontsize=12)
 
     
@@ -112,6 +116,42 @@ def map_cluster_numbers(symptoms, df):
     return df.sort_values(by='cluster')
 
 
+def transform_mnlogit(df):
+    
+    dta = df
+    
+    dta['variable'] = [v.split('=')[0] for v in dta.index.values]
+    dta['value'] = [float(v.split('=')[1]) if len(v.split('='))>1 else '-' for v in dta.index.values]
+    dta['covar'] = [v + '_' + str(dta.value.values[i]) for i,v in enumerate(dta.variable.values)]
+    dta['covar'] = dta.covar.map(covar_dict)
+
+    #make long table
+    long = pd.DataFrame(columns = list(dta.iloc[0].values[2:6]) + ['variable','value','covar'])
+
+    for i,cluster in enumerate(dta.columns[2::4][:-1]):
+
+        cluster_dta = dta[list(dta.columns[i*4 + 2:(i+1)*4 +2]) + ['variable','value','covar']]
+        cluster_dta['cluster'] = [int(cluster) for i in range(cluster_dta.shape[0])]
+        col_dict = dict(zip(cluster_dta.columns, long.columns))
+        cluster_dta = cluster_dta.rename(columns = col_dict)
+        long = pd.concat([long, cluster_dta], ignore_index=True)
+        
+    long = long.replace('*',np.nan)
+    long = long.loc[~long.covar.isna()]
+    long = long.loc[~long['95% CI'].str.contains('-', na=False)]
+    
+    long['95% CI'] = [v if v!='0' else np.nan for v in long['95% CI'].values]
+    long['[0.025'] = [float(v.split(' ')[0]) if not pd.isnull(v) else (v) for v in long['95% CI'].values]
+    long['0.975]'] = [float(v.split(' ')[-1]) if not pd.isnull(v) else (v) for v in long['95% CI'].values]
+    
+    for col in ['Coefficient','Std. error','p-value','[0.025','0.975]']:
+        long[col] = long[col].astype(float).round(3)
+    
+    long = long.rename(columns = {'Coefficient':'OR'})
+    long['OR'] = [v if not pd.isna(long['[0.025'].values[i]) else np.nan 
+                  for i,v in enumerate(long.OR.values)]
+    
+    return long
 
 def process_plot_data(df, covar_order, i, all_categories):
     
@@ -149,12 +189,12 @@ def forest_plot(results, color,
     
     lerr = results.OR - results['[0.025']
     herr = results['0.975]'] - results.OR 
-    errs = np.array(list(zip(lerr.values,
-                             herr.values))).T
+    errs = np.array(list(zip(lerr,
+                             herr))).T
     
     xvals = []
     for covar in covar_order:
-        if results.loc[covar].isna().all() and 'reference' not in covar:
+        if pd.isna(results.loc[covar]['OR']) and 'reference' not in covar:
             xvals.append(1)
         else:
             xvals.append(0)
@@ -180,13 +220,13 @@ def forest_plot(results, color,
         
         for j,t in enumerate(ax.yaxis.get_ticklabels()):
             t.set_fontsize(9)
-            if j in [2,7,10,12,17]:
+            if j in [2,7,10,12,16]:
                 t.set_weight('bold')
     else:
         
         for j,t in enumerate(ax.yaxis.get_ticklabels()):
             t.set_fontsize(10)
-            if j in [4,7,9,14]:
+            if j in [4,7,9,13]:
                 t.set_weight('bold')
 
             
@@ -276,7 +316,7 @@ def forest_plot_grid(dfs, rowtitles, figtitle,
         
     ###### save
         
-    fig.supxlabel('Odds Ratio',fontsize=10,
+    fig.supxlabel('Relative Risk Ratio',fontsize=10,
                   x=0.62, ha = 'center')
 
     plt.savefig(figure_dir + f'{figtitle}.pdf',)
