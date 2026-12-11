@@ -8,7 +8,7 @@ Charlotte James charlotte.james@bristol.ac.uk
 
 ---
 
-# Repository structure
+## Repository structure
 
 ```
 code/
@@ -21,7 +21,7 @@ outputs/
 ```
 
 
-# Analysis pipeline
+## Analysis pipeline
 
 ```
  study databases (SQL)            EHR extracts (SGSS, GDPPR, HES, deaths)
@@ -53,7 +53,7 @@ outputs/
 
 Inside the UK LLC, scripts need to be run in numerical order. Scripts with letter suffixes can be run in any order.
 
-# `code/analysis`
+## `code/analysis`
 
 
 | Script | Function |
@@ -82,12 +82,12 @@ Inside the UK LLC, scripts need to be run in numerical order. Scripts with lette
 **Two Stata model versions.** `15*_mlr_syntax_v1.do` fits a separate logit model for each cluster vs the reference group.
 `15*_mnlogit_*.do` fits a multinomial logit instead.
 
-# `code/outputs`
+## `code/outputs`
 
 These notebooks read files from `outputs/raw` and write to `outputs/derived` and
 `outputs/figures`. The notebooks should be run from `code/outputs`. `01` needs to be run first.
 
-## Shared modules
+### Shared modules
 
 | File | Function |
 |---|---|
@@ -95,7 +95,7 @@ These notebooks read files from `outputs/raw` and write to `outputs/derived` and
 | [`figure_functions.py`](code/outputs/figure_functions.py) | Plot helpers: `process_symptom_data`, `prevplot` (class prevalence heatmaps), `map_cluster_numbers`, `transform_mnlogit`, `forest_plot`, `forest_plot_row`, `forest_plot_grid`. |
 | [`table_functions.py`](code/outputs/table_functions.py) | Table helpers: `mnlogit_results_table`, `process_plot_data`, `table1`. |
 
-## Notebooks
+### Notebooks
 
 | Notebook | Function |
 | --- | --- |
